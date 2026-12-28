@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pasar Malam — Night Courier</title>
+<style>body{margin:0;background:#12081f;color:#fff;font-family:system-ui;text-align:center}canvas{background:#1d1033;border:2px solid #ff4fa3;max-width:96vw}button{background:#ff4fa3;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:16px;cursor:pointer}#hud{padding:8px;font-size:15px}#talk{min-height:44px;color:#ffd166;padding:4px 12px}</style></head>
+<body><h2>🌙 Pasar Malam — Night Courier</h2>
+<div id="hud">Deliver parcels before the fair closes! WASD / arrows / touch buttons. Talk to glowing NPCs with E.</div>
+<canvas id="c" width="720" height="480"></canvas><div id="talk"></div>
+<div><button onclick="key('ArrowUp')">↑</button><button onclick="key('ArrowLeft')">←</button><button onclick="key('ArrowDown')">↓</button><button onclick="key('ArrowRight')">→</button><button onclick="interact()">Talk / Deliver (E)</button><button onclick="start()">Restart</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let P,npcs,parcel,time,score,delivered,mood,events;
+const names=['Mbah Sari','Bang Dodi','Neng Rina','Pak Haji','Teh Maya','Kang Ujang'];
+const lines={happy:['Rezeki anak soleh! Thank you, courier!','The satay smoke smells like victory tonight.','You run faster than the ferris wheel!'],
+sad:['Rain took my stall yesterday... but we rebuild.','My cat hid my keys again. Classic.','Business is slow, but the lights are warm.'],
+rush:['Quick! The dangdut stage starts in five minutes!','Hurry, the ice is melting!','Faster than a becak downhill, please!']};
+function rnd(a,b){return a+Math.random()*(b-a)}
+function start(){P={x:360,y:240,s:4};time=180;score=0;delivered=0;mood='happy';events=[];
+ npcs=names.map((n,i)=>({name:n,x:80+i*110,y:i%2?90:390,c:['#ffd166','#06d6a0','#ef476f','#118ab2','#f78c6b','#c77dff'][i],mood:['happy','sad','rush'][i%3]}));
+ newParcel();say('Welcome to Pasar Malam! First parcel is glowing gold.');}
+function newParcel(){const t=npcs[Math.floor(Math.random()*npcs.length)];parcel={x:rnd(50,670),y:rnd(50,430),to:t,got:false};director();}
+function director(){ // AI director: adapts mood, events, difficulty from player performance
+ const pace=delivered/Math.max(1,(180-time)/60);
+ mood=pace>2?'rush':pace<0.7?'sad':'happy';
+ if(Math.random()<0.35)events.push({x:rnd(60,660),y:rnd(60,420),r:34,t:12,kind:Math.random()<0.5?'puddle':'crowd'});
+ npcs.forEach(n=>{if(Math.random()<0.4)n.mood=mood});}
+function say(t,voice){document.getElementById('talk').textContent=t;
+ if(voice&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;speechSynthesis.speak(u);}}
+function near(a,b,d){return Math.hypot(a.x-b.x,a.y-b.y)<d}
+function interact(){ if(!parcel.got&&near(P,parcel,36)){parcel.got=true;say('Picked up! Deliver to '+parcel.to.name+' (glowing ring).');return;}
+ const n=npcs.find(n=>near(P,n,44));
+ if(n){ if(parcel.got&&n===parcel.to){delivered++;const bonus=mood==='rush'?150:100;score+=bonus;say(n.name+': '+lines.happy[Math.floor(Math.random()*3)]+' +'+bonus,true);newParcel();}
+ else say(n.name+': '+lines[n.mood][Math.floor(Math.random()*3)],true);} }
+function key(k){const s=events.some(e=>near(P,e,e.r))?2:P.s;
+ if(k==='ArrowUp'||k==='w')P.y-=s*4; if(k==='ArrowDown'||k==='s')P.y+=s*4;
+ if(k==='ArrowLeft'||k==='a')P.x-=s*4; if(k==='ArrowRight'||k==='d')P.x+=s*4;
+ P.x=Math.max(16,Math.min(704,P.x));P.y=Math.max(16,Math.min(464,P.y));}
+addEventListener('keydown',e=>{if(e.key==='e'||e.key==='E')interact();else key(e.key.length===1?e.key.toLowerCase():e.key);});
+let last=0;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(0.05,(t-last)/1000||0);last=t;
+ if(time>0){time-=dt;events.forEach(e=>e.t-=dt);events=events.filter(e=>e.t>0);}
+ x.clearRect(0,0,720,480);
+ // fair lights + stalls
+ for(let i=0;i<24;i++){x.fillStyle=i%2?'#ffd166':'#ff4fa3';x.beginPath();x.arc(20+i*30,18+Math.sin(i)*5,4,0,7);x.fill();}
+ npcs.forEach(n=>{x.fillStyle=n.c;x.fillRect(n.x-24,n.y-34,48,14);x.beginPath();x.arc(n.x,n.y,15,0,7);x.fill();
+  x.fillStyle='#fff';x.font='11px system-ui';x.textAlign='center';x.fillText(n.name,n.x,n.y+30);
+  if(parcel.got&&parcel.to===n){x.strokeStyle='#ffd166';x.lineWidth=3;x.beginPath();x.arc(n.x,n.y,24+Math.sin(t/150)*4,0,7);x.stroke();}});
+ events.forEach(e=>{x.fillStyle=e.kind==='puddle'?'rgba(17,138,178,.55)':'rgba(255,209,102,.35)';x.beginPath();x.arc(e.x,e.y,e.r,0,7);x.fill();
+  x.fillStyle='#fff';x.fillText(e.kind==='puddle'?'💧 slow':'👥 crowd',e.x,e.y);});
+ if(!parcel.got){x.fillStyle='#ffd166';x.fillRect(parcel.x-11,parcel.y-11,22,22);x.fillStyle='#12081f';x.fillText('📦',parcel.x,parcel.y+4);}
+ x.fillStyle='#fff';x.beginPath();x.arc(P.x,P.y,14,0,7);x.fill();x.fillStyle='#12081f';x.fillText('🛵',P.x,P.y+5);
+ document.getElementById('hud').textContent=`⏰ ${Math.max(0,Math.ceil(time))}s · 📦 delivered ${delivered} · ⭐ ${score} · fair mood: ${mood}`+(time<=0?' · Fair closed! Press Restart.':'');
+}
+start();requestAnimationFrame(loop);
+</script></body></html>
